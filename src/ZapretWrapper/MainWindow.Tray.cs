@@ -30,13 +30,13 @@ public partial class MainWindow
         };
 
         var openItem = new System.Windows.Forms.ToolStripMenuItem("Открыть Zapret Wrapper");
-        openItem.Click += (_, _) => Dispatcher.BeginInvoke(RestoreFromTray);
+        openItem.Click += (_, _) => Dispatcher.BeginInvoke(new Action(RestoreFromTray));
 
         _trayToggleItem = new System.Windows.Forms.ToolStripMenuItem("Включить обход");
-        _trayToggleItem.Click += (_, _) => Dispatcher.BeginInvoke(ToggleBypassFromTray);
+        _trayToggleItem.Click += (_, _) => Dispatcher.BeginInvoke(new Action(ToggleBypassFromTray));
 
         var exitItem = new System.Windows.Forms.ToolStripMenuItem("Выйти");
-        exitItem.Click += (_, _) => Dispatcher.BeginInvoke(ExitFromTray);
+        exitItem.Click += (_, _) => Dispatcher.BeginInvoke(new Action(ExitFromTray));
 
         menu.Items.Add(_trayStatusItem);
         menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
@@ -63,7 +63,7 @@ public partial class MainWindow
             ContextMenuStrip = menu,
             Visible = true
         };
-        _trayIcon.DoubleClick += (_, _) => Dispatcher.BeginInvoke(RestoreFromTray);
+        _trayIcon.DoubleClick += (_, _) => Dispatcher.BeginInvoke(new Action(RestoreFromTray));
 
         Closing += HideToTrayOnClose;
         System.Windows.Application.Current.SessionEnding += (_, _) => _allowClose = true;
@@ -152,7 +152,7 @@ public partial class MainWindow
     {
         if (!Dispatcher.CheckAccess())
         {
-            Dispatcher.BeginInvoke(UpdateTrayState);
+            Dispatcher.BeginInvoke(new Action(UpdateTrayState));
             return;
         }
 
