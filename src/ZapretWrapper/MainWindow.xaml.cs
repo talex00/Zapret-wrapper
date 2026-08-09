@@ -10,11 +10,12 @@ namespace ZapretWrapper;
 public partial class MainWindow : Window
 {
     /// <summary>
-    /// Размер окна в простом режиме — ровно под карточку главной.
-    /// Должен совпадать с Width/Height в MainWindow.xaml.
+    /// В простом режиме ширина фиксирована, а высота вычисляется по содержимому.
+    /// Так элементы остаются прежнего размера, но пустое место под ними исчезает.
     /// </summary>
-    private const double SimpleWidth = 480;
-    private const double SimpleHeight = 420;
+    private const double SimpleWidth = 400;
+    private const double SimpleMinWidth = 360;
+    private const double SimpleMinHeight = 240;
 
     private bool _initialized;
     private bool _advanced;
@@ -47,6 +48,8 @@ public partial class MainWindow : Window
 
         NavigateTo("home");
         ApplyChrome();
+        ApplySimpleSize();
+        InitializeTray();
         RefreshStatus();
         Dispatcher.BeginInvoke(new System.Action(ResizeCurrentPage),
             System.Windows.Threading.DispatcherPriority.ContextIdle);
@@ -89,24 +92,43 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Возвращает окно к компактному размеру. Без этого окно, один раз раздутое
-    /// расширенным режимом или автоподбором, таким и оставалось — и главная снова
-    /// плавала бы карточкой посреди пустого фона.
+    /// В простом режиме не задаём запас высоты числом. WPF измеряет только видимые
+    /// блоки и делает окно ровно по ним; при появлении/скрытии состояния или раскрытии
+    /// «Подробностей» высота пересчитывается автоматически. ScrollViewer и MaxHeight
+    /// не дают разросшемуся журналу выйти за рабочую область экрана.
     /// </summary>
     private void ApplySimpleSize()
     {
         if (_advanced) return;
-
-        // Развёрнутое на весь экран окно не трогаем: это явный выбор пользователя.
         if (WindowState != WindowState.Normal) return;
 
+        MinWidth = SimpleMinWidth;
+        MinHeight = SimpleMinHeight;
+        MaxWidth = double.PositiveInfinity;
+        MaxHeight = System.Math.Max(SimpleMinHeight, SystemParameters.WorkArea.Height - 40);
         Width = SimpleWidth;
-        Height = SimpleHeight;
+        SizeToContent = System.Windows.SizeToContent.Height;
 
-        // После сжатия окно иначе остаётся прижатым к левому верхнему углу бывшего.
-        var area = SystemParameters.WorkArea;
-        Left = area.Left + (area.Width - Width) / 2;
-        Top = area.Top + (area.Height - Height) / 2;
+        // Итоговая высота известна только после прохода layout, поэтому центрируем
+        // отложенно. Иначе расчёт использовал бы старую высоту большого окна.
+        Dispatcher.BeginInvoke(new System.Action(() =>
+        {
+            if (_advanced || WindowState != WindowState.Normal) return;
+
+            UpdateLayout();
+            var area = SystemParameters.WorkArea;
+            Left = area.Left + (area.Width - ActualWidth) / 2;
+            Top = area.Top + (area.Height - ActualHeight) / 2;
+        }), System.Windows.Threading.DispatcherPriority.Loaded);
+    }
+
+    private void PrepareLargeWindow()
+    {
+        SizeToContent = System.Windows.SizeToContent.Manual;
+        MaxWidth = double.PositiveInfinity;
+        MaxHeight = double.PositiveInfinity;
+        MinWidth = 720;
+        MinHeight = 520;
     }
 
     private void Nav_Checked(object sender, RoutedEventArgs e)
@@ -182,7 +204,9 @@ public partial class MainWindow : Window
 
         if (on)
         {
-            // Таблице тестирования и логам нужно место — окно растём только здесь.
+            // SizeToContent должен быть выключен до изменения размеров, иначе WPF
+            // тут же стянет расширенное окно обратно к размеру главной.
+            PrepareLargeWindow();
             if (Width < 1180) Width = 1240;
             if (Height < 760) Height = 820;
             ApplyChrome();
@@ -199,6 +223,7 @@ public partial class MainWindow : Window
     {
         NavHome.IsChecked = true;
         NavigateTo("home");
+        ApplyChrome();
 
         // Возврат с автоподбора: окно было раздвинуто под таблицу результатов.
         ApplySimpleSize();
@@ -210,6 +235,7 @@ public partial class MainWindow : Window
     /// </summary>
     public void GoToAutoPick()
     {
+        PrepareLargeWindow();
         if (Width < 1080) Width = 1140;
         if (Height < 720) Height = 800;
 
